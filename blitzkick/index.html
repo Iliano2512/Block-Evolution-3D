@@ -1,0 +1,99 @@
+<!doctype html><html lang="de"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>BlitzKick – Elfmeterschießen</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090e1e;color:white;font:16px Arial,sans-serif}main{width:min(1060px,94%,140vh);margin:auto}header,section,footer,button,aside{display:flex;align-items:center}header,section{justify-content:space-between}header{height:clamp(64px,10vh,96px)}strong{font:italic 1000 29px Arial;letter-spacing:-1.6px;display:flex;align-items:center}i{color:#c1fc44}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}strong svg{fill:#c1fc44;stroke:none;width:32px;height:36px;margin-right:5px}button{background:#192139;color:white;border:1px solid #303953;border-radius:12px;padding:11px;cursor:pointer;justify-content:center;gap:8px;font-weight:bold}button:hover{background:#303953}aside{gap:9px}article{border-radius:20px;overflow:hidden;background:#151d33;border:1px solid #303850}section{padding:18px 4%;text-align:center;position:relative}small{display:block;color:#aab5cd;font:bold 11px Arial;letter-spacing:1.6px;margin-bottom:6px}b{font:900 23px Arial}em{font: bold 17px Arial;color:#91a1bb}#score{position:absolute;left:50%;transform:translateX(-50%)}#dots{display:flex;gap:8px;margin-top:10px}u{width:17px;height:17px;border-radius:50%;background:#343e59;text-decoration:none;font:bold 13px/17px Arial}u.current{outline:2px solid #c1fc44;outline-offset:2px}canvas{display:block;width:100%;height:100%;image-rendering:pixelated;touch-action:manipulation;cursor:crosshair}figure{margin:0;position:relative;aspect-ratio:480/245}footer{justify-content:center;gap:12px;height:68px;font-weight:bold}footer svg{color:#c1fc44}#end{position:absolute;inset:0;background:#090e1ed9;display:grid;place-content:center;text-align:center;justify-items:center}#end[hidden]{display:none}#end button{background:#c1fc44;color:#101525;font-size:17px;padding:14px 26px}h1{margin:0 0 20px}p{text-align:center;color:#98a6bf;font-size:14px}p svg{vertical-align:middle;color:#ffcb54;margin-right:6px}p span{color:white;font-weight:bold}
+@media(max-width:650px){figure{aspect-ratio:340/310}strong{font-size:23px}footer{font-size:14px;height:58px}u{width:13px;height:13px;font-size:10px;line-height:13px}#dots{gap:6px}section{padding:16px 5%}small{font-size:10px}b{font-size:20px}}
+</style>
+<main><header><strong><svg viewBox="0 0 32 36"><path d="M15 1H31L19 14H29L4 36L12 20H2Z"/></svg>BLITZ<i>KICK</i></strong><aside>
+<button id=sound aria-label="Ton umschalten"><svg viewBox="0 0 24 24"><path d="M3 9H7L12 5V19L7 15H3Z"/><path id=waves d="M16 9Q19 12 16 15M19 6Q25 12 19 18"/></svg></button>
+<button id=reset aria-label="Neu starten"><svg viewBox="0 0 24 24"><path d="M4 10A8.3 8.3 0 1 1 5 17M4 4V10H10"/></svg></button></aside></header>
+<article><section><div><small>SCHUSS</small><b id=num>1</b><em> / 5</em></div><div id=score><small>RUNDE</small><div id=dots></div></div><div><small>TORE</small><b><i id=goals>0</i></b></div></section>
+<figure><canvas id=field tabindex=0 aria-label="Mit Pfeiltasten zielen und mit Leertaste schießen"></canvas><div id=end hidden><h1 id=result></h1><button id=again>Nochmal spielen</button></div></figure>
+<footer aria-live=polite><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1V6M12 18V23M1 12H6M18 12H23M12 12h.1"/></svg><span id=hint></span></footer></article>
+<p><svg viewBox="0 0 24 24"><path d="M6 3H18V9A6 6 0 0 1 6 9ZM6 5H2Q2 12 7 12M18 5H22Q22 12 17 12M12 15V21M8 21H16"/></svg>Bestleistung &nbsp;<span id=best></span></p></main>
+<script>
+const c=field.getContext('2d'),bg=document.createElement('canvas'),g=bg.getContext('2d')
+let W,H,x,y,shots,points,busy,enabled=true,ac,frame,record=0
+try{record=+localStorage.blitz||0}catch{}
+function rect(a,b,w,h,color){c.fillStyle=color;c.fillRect(Math.round(a),Math.round(b),w,h)}
+function scene(){
+W=field.width=bg.width=innerWidth<=650?340:480;H=field.height=bg.height=W==340?310:245
+c.translate(W/2,0)
+let seed=55,r=()=> (seed=seed*16807%2147483647)/2147483647
+let sky=c.createLinearGradient(0,0,0,104)
+;['#4232a0','#a853c2','#ff8294','#ffc272'].forEach((a,i)=>sky.addColorStop(i/3,a))
+rect(-240,0,480,120,sky)
+for(let j=-23;j<=23;j++){let d=Math.round(Math.sqrt(529-j*j));rect(66-d,68+j,2*d,1,'#ffec9e')}
+for(let j=0;j<21;j++){let a=r()*480-240,b=r()*65;for(let k=0;k<6;k++)rect(a+r()*36,b+r()*7,8+~~(r()*37),2,'#ffb0ac66')}
+for(let a=-240;a<240;a+=8){let b=63+~~(r()*24);rect(a,b,9,38,'#593677');for(let j=0;j<5;j++)rect(a+r()*6,b+r()*17,1,2,'#ffab92')}
+for(let s of [-1,1]){
+let a=s*139;rect(a-2,32,5,60,'#241d51');rect(a-20,18,41,20,'#272053')
+c.shadowColor='#fff';c.shadowBlur=6
+for(let j=-3;j<=3;j++)for(let k=0;k<3;k++)rect(a+j*5-2,21+k*5,4,4,'#ffffe9')
+c.shadowBlur=0
+}
+for(let a=-240;a<240;a+=4){
+let b=86-~~(a*a*.00076)
+rect(a,b,4,150-b,'#201e49');rect(a,b,4,2,'#8471cf')
+for(let j=b+5;j<131;j+=4){rect(a+r()*2,j,2,2,['#ed7298','#a08cdc','#fff7db','#534492','#423675'][~~(r()*5)])}
+}
+rect(-240,131,480,12,'#111531')
+for(let a=-240;a<240;a+=40)rect(a,134,37,5,a%80?'#bafa4d':'#7774fa')
+rect(-240,143,480,H,'#168450')
+for(let j=0,b=143;b<H;j++){let h=5+2*j;rect(-240,b,480,h,j%2?'#16965a':'#128954');b+=h}
+for(let j=0;j<3200;j++)rect(r()*480-240,143+r()*170,2,1,r()<.5?'#ffffff16':'#00383930')
+rect(-240,159,480,2,'#ceffcf')
+for(let s of [-1,1])for(let j=0;j<34;j++)rect(s*(155+j*1.6),160+j,4,1,'#ceffcf')
+rect(-210,192,424,2,'#ceffcf')
+rect(-110,81,220,79,'#10193788')
+for(let a=-110;a<=110;a+=5)rect(a,81,1,79,'#eeeaff66')
+for(let b=80;b<160;b+=5)rect(-110,b,220,1,'#eeeaff66')
+for(let a of [-114,110])rect(a,77,4,84,'white')
+rect(-114,77,228,4,'white')
+g.drawImage(field,0,0)
+}
+const sprite=['     ####     ','    #kkkk#    ','    #skks#    ','    #ssss#    ','     #ss#     ','   ##yyyy##   ','  #yyyyyyyy#  ',' #yy#yyyy#yy# ','#ww##yyyy##ww#','#ww #yyyy# ww#','    #oooo#    ','   #oo##oo#   ','   #oo##oo#   ','   #yy##yy#   ','   #yy##yy#   ','  ####  ####  ']
+function draw(k=0,lift=0,a=0,b=H-31,size=14){
+c.drawImage(bg,-W/2,0)
+function shadow(x,y,w){c.fillStyle='#06172866';c.beginPath();c.ellipse(x,y,w,4,0,0,7);c.fill()}
+shadow(k,160,20)
+c.save();c.translate(k,137-lift);c.rotate(k/135)
+sprite.forEach((row,j)=>[...row].forEach((v,i)=>{if(v!=' ')rect((i-6.5)*3,(j-8)*3,3,3,({'#':'#14132b',k:'#50263b',s:'#ffad75',y:'#ffdb26',o:'#37375d',w:'white'})[v])}))
+c.restore()
+shadow(a,H-17,size+4)
+c.save();c.translate(a,b);c.scale(size/8,size/8);c.rotate(a/20)
+for(let j=-8;j<8;j++){let d=Math.round(Math.sqrt(64-(j+.5)**2));rect(-d,j,d*2,1,j>4?'#aab5d0':'white')}
+for(let j=0;j<5;j++){rect(-2,-8,4,2,'#14172e');rect(-1,-6,2,1,'#14172e');c.rotate(Math.PI*2/5)}
+rect(-2,-2,4,5,'#14172e');rect(-3,-1,6,3,'#14172e');c.restore()
+if(!busy){c.strokeStyle='#c1ff45';c.lineWidth=2;c.beginPath();c.arc(x,y,8,0,7);c.stroke();rect(x-1,y-1,3,3,'white')}
+}
+function tone(f){if(!enabled||!window.AudioContext)return;ac??=new AudioContext();let o=ac.createOscillator(),v=ac.createGain();o.connect(v).connect(ac.destination);o.frequency.value=f;v.gain.value=.12;v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.25);o.start();o.stop(ac.currentTime+.26)}
+function update(){
+num.textContent=Math.min(5,shots.length+1);goals.textContent=points;best.textContent=record+' / 5'
+dots.innerHTML=Array.from({length:5},(_,i)=>i<shots.length?'<u style="background:'+(shots[i]?'#bafa4d;color:#122020">✓':'#ec4863">×')+'</u>':'<u class="'+(i===shots.length?'current':'')+'"></u>').join('')
+}
+function ready(){busy=false;x=-74;y=103;hint.textContent='Tippe ins Tor, um zu schießen';update();draw()}
+function start(){cancelAnimationFrame(frame);shots=[];points=0;end.hidden=true;ready()}
+function shoot(){
+if(busy)return
+busy=true;tone(115);hint.textContent='Schuss …'
+let k=Math.random()<.29?Math.max(-87,Math.min(87,x)):Math.random()*170-85,l=Math.abs(k)*.23
+let hit=Math.abs(x)<=105&&y>=86&&y<=157,save=hit&&Math.abs(k-x)<22&&Math.abs(y-137+l)<27,goal=hit&&!save,t=performance.now(),done=false
+function tick(now){
+let p=Math.min(1,(now-t)/500),q=Math.min(1,p*1.15)
+draw(k*q,l*q,x*p,H-31+(y-H+31)*p-22*Math.sin(p*Math.PI),14-8*p)
+if(p>=1&&!done){
+done=true;shots.push(goal);points+=+goal;record=Math.max(record,points);try{localStorage.blitz=record}catch{}
+update();hint.textContent=goal?'Tor!':save?'Gehalten!':'Daneben!';tone(goal?790:165)
+}
+if(now-t<1450)frame=requestAnimationFrame(tick)
+else if(shots.length<5)ready()
+else{end.hidden=false;result.textContent=points+' von 5 getroffen';hint.textContent='Runde beendet';again.focus()}
+}
+frame=requestAnimationFrame(tick)
+}
+function aim(e){if(busy)return;let r=field.getBoundingClientRect();x=(e.clientX-r.left)*W/r.width-W/2;y=(e.clientY-r.top)*H/r.height;draw()}
+field.onpointermove=aim;field.onclick=e=>{aim(e);shoot()}
+field.onkeydown=e=>{if(busy)return;if(['Enter',' '].includes(e.key)){e.preventDefault();shoot();return}if(e.key.startsWith('Arrow')){e.preventDefault();x+=8*((e.key=='ArrowRight')-(e.key=='ArrowLeft'));y+=8*((e.key=='ArrowDown')-(e.key=='ArrowUp'));x=Math.max(-105,Math.min(105,x));y=Math.max(86,Math.min(157,y));draw()}}
+reset.onclick=again.onclick=start;sound.onclick=()=>{enabled=!enabled;waves.style.display=enabled?'':'none';tone(440)}
+onresize=()=>{scene();if(!busy)draw()};scene();start()
+</script></html>
